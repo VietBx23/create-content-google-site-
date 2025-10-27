@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
-import { Clipboard, Link, Loader2, KeyRound, Wand2, Check, ChevronDown, ChevronUp, Copy } from 'lucide-react';
+import { Clipboard, Link, Loader2, KeyRound, Wand2, Check, ChevronDown, ChevronUp, Copy, Search } from 'lucide-react';
 import { createArticleAction, type FormState } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Badge } from '@/components/ui/badge';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -57,7 +58,7 @@ export default function ArticleGenerator() {
         title: '成功',
         description: state.message,
       });
-      setIsContentVisible(false); // Collapse content on new generation
+      setIsContentVisible(true); 
       resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (state?.status === 'error' && state.message) {
       toast({
@@ -72,8 +73,8 @@ export default function ArticleGenerator() {
   const hasData = !!state?.data;
   const showResultBlock = pending || hasData;
 
-  // Sanitize content for copying
   const rawContent = state?.data?.content.replace(/<br \/>/g, '\n').replace(/<[^>]*>?/gm, '') || '';
+  const bingSearchUrl = state?.data?.title ? `https://www.bing.com/search?q=${encodeURIComponent(state.data.title)}` : '#';
 
   return (
     <div className="space-y-12">
@@ -147,17 +148,7 @@ export default function ArticleGenerator() {
                 </CardHeader>
                 <CollapsibleContent>
                     <CardContent className="space-y-4 pt-2">
-                        {state?.data?.content ? (
-                            <>
-                                <div className="flex justify-end">
-                                    <CopyButton textToCopy={rawContent} label="复制内容" />
-                                </div>
-                                <div
-                                    className="font-body text-lg leading-relaxed text-foreground prose prose-zinc dark:prose-invert max-w-none"
-                                    dangerouslySetInnerHTML={{ __html: state.data.content.replace(/\n/g, '<br />') }}
-                                />
-                            </>
-                        ) : (
+                        {pending ? (
                             <div className="space-y-3 pt-4">
                                 <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
                                 <div className="h-4 bg-muted rounded w-5/6 animate-pulse"></div>
@@ -165,6 +156,29 @@ export default function ArticleGenerator() {
                                 <div className="h-4 bg-muted rounded w-4/6 animate-pulse"></div>
                                 <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
                             </div>
+                        ) : state?.data?.content && (
+                            <>
+                                <div className="flex flex-wrap gap-2 items-center justify-between">
+                                  <div className="flex flex-wrap gap-2">
+                                      {state.data.keywords?.map((keyword) => (
+                                          <Badge key={keyword} variant="secondary">{keyword}</Badge>
+                                      ))}
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <Button asChild variant="outline" size="sm">
+                                      <a href={bingSearchUrl} target="_blank" rel="noopener noreferrer">
+                                          <Search className="mr-2 h-4 w-4"/>
+                                          在Bing上搜索
+                                      </a>
+                                    </Button>
+                                    <CopyButton textToCopy={rawContent} label="复制内容" />
+                                  </div>
+                                </div>
+                                <div
+                                    className="font-body text-lg leading-relaxed text-foreground prose prose-zinc dark:prose-invert max-w-none pt-4"
+                                    dangerouslySetInnerHTML={{ __html: state.data.content.replace(/\n/g, '<br />') }}
+                                />
+                            </>
                         )}
                     </CardContent>
                 </CollapsibleContent>
