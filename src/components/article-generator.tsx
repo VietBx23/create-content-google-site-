@@ -26,7 +26,7 @@ function SubmitButton({ pending }: { pending: boolean }) {
   );
 }
 
-function CopyButton({ textToCopy }: { textToCopy: string }) {
+function CopyButton({ textToCopy, label = 'Copy' }: { textToCopy: string, label?: string }) {
     const [copied, setCopied] = useState(false);
     const {toast} = useToast();
 
@@ -45,38 +45,45 @@ function CopyButton({ textToCopy }: { textToCopy: string }) {
     };
 
     return (
-        <Button variant="outline" size="sm" onClick={handleCopy} aria-label={`Sao chép`}>
+        <Button variant="outline" size="sm" onClick={handleCopy} aria-label={label}>
             {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
-            <span className="ml-2">Sao chép</span>
+            <span className="ml-2">{label}</span>
         </Button>
     );
 }
 
-function CopyHtmlButton({ htmlContent, url }: { htmlContent: string; url: string }) {
+function CopyHtmlButton({ htmlContent, textContent, url }: { htmlContent: string; textContent: string; url: string }) {
     const [copied, setCopied] = useState(false);
     const {toast} = useToast();
 
     const handleCopy = async () => {
         if (!navigator.clipboard || !navigator.clipboard.write) {
             toast({ variant: 'destructive', title: 'Lỗi', description: 'Trình duyệt của bạn không hỗ trợ API clipboard nâng cao.'});
+            // Fallback to copying plain text if advanced API is not supported.
+             try {
+                await navigator.clipboard.writeText(textContent);
+                toast({title: 'Thành công', description: 'Đã sao chép tiêu đề (văn bản thuần túy)!'});
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+            } catch (err) {
+                toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể sao chép dưới dạng văn bản.'});
+            }
             return;
         }
 
         try {
             const htmlBlob = new Blob([`<a href="${url}" target="_blank">${htmlContent}</a>`], { type: 'text/html' });
-            const textBlob = new Blob([htmlContent], { type: 'text/plain' });
-            // The ClipboardItem interface is not available in all browsers, so we need to check for it.
-            // It is also only available in secure contexts (HTTPS).
+            const textBlob = new Blob([textContent], { type: 'text/plain' });
+            
+            // The ClipboardItem interface is not available in all browsers, so we need a fallback.
             if (typeof ClipboardItem === 'undefined') {
-                 // Fallback to copying plain text if ClipboardItem is not supported.
-                 await navigator.clipboard.writeText(htmlContent);
+                 await navigator.clipboard.writeText(textContent);
                  toast({title: 'Thành công', description: 'Đã sao chép tiêu đề (văn bản thuần túy)!'});
             } else {
                 const clipboardItem = new ClipboardItem({
                     'text/html': htmlBlob,
                     'text/plain': textBlob,
                 });
-
                 await navigator.clipboard.write([clipboardItem]);
                 toast({title: 'Thành công', description: 'Đã sao chép tiêu đề HTML!'});
             }
@@ -85,14 +92,19 @@ function CopyHtmlButton({ htmlContent, url }: { htmlContent: string; url: string
             setTimeout(() => setCopied(false), 2000);
         } catch (error) {
             console.error('Copy HTML failed', error);
-            toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể sao chép dưới dạng HTML.'});
+            try { // Fallback to plain text on error
+                await navigator.clipboard.writeText(textContent);
+                toast({title: 'Thành công (dự phòng)', description: 'Đã sao chép tiêu đề (văn bản thuần túy).'});
+            } catch (textErr) {
+                 toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể sao chép dưới dạng HTML hoặc văn bản.'});
+            }
         }
     };
 
     return (
         <Button variant="outline" size="sm" onClick={handleCopy}>
              {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
-            <span className="ml-2">Sao chép Tiêu đề (HTML)</span>
+            <span className="ml-2">Copy Title (HTML)</span>
         </Button>
     );
 }
@@ -120,7 +132,7 @@ function ResultItem({ item, url }: { item: ProcessedArticle; url: string }) {
 
     let fullUrl = url;
     if (!fullUrl.startsWith('http://') && !fullUrl.startsWith('https://')) {
-        fullUrl = 'https://' + fullUrl;
+        fullUrl = 'https://' + url;
     }
 
     return (
@@ -130,13 +142,13 @@ function ResultItem({ item, url }: { item: ProcessedArticle; url: string }) {
                  <a href={fullUrl} target="_blank" rel="noopener noreferrer" className="block p-4 border rounded-md bg-muted text-foreground hover:bg-muted/80 transition-colors" title={item.output.title}>
                     {item.output.title}
                  </a>
-                <CopyHtmlButton htmlContent={item.output.title} url={fullUrl} />
+                <CopyHtmlButton htmlContent={item.output.title} textContent={item.output.title} url={fullUrl} />
             </div>
 
             <div className="space-y-2">
                 <Label className="font-semibold text-base">5 từ khóa phụ</Label>
                 <p className="p-4 border rounded-md bg-muted text-sm">{subKeywordsString}</p>
-                <CopyButton textToCopy={subKeywordsString} />
+                <CopyButton textToCopy={subKeywordsString} label="Copy 5 từ khóa phụ" />
             </div>
 
             <div className="space-y-2">
@@ -145,7 +157,7 @@ function ResultItem({ item, url }: { item: ProcessedArticle; url: string }) {
                      <a href={bingSearchUrl} target="_blank" rel="noopener noreferrer" className="p-4 border rounded-md bg-muted text-sm text-blue-600 hover:underline flex-1 truncate">
                         {bingSearchUrl}
                      </a>
-                    <CopyButton textToCopy={bingSearchUrl} />
+                    <CopyButton textToCopy={bingSearchUrl} label="Copy URL Bing"/>
                 </div>
             </div>
         </div>
@@ -157,15 +169,14 @@ export default function ArticleGenerator() {
   const [state, formAction, isPending] = useActionState(createArticleAction, initialState);
   const { toast } = useToast();
   const resultRef = useRef<HTMLDivElement>(null);
-  const [urlValue, setUrlValue] = useState('');
+  const [submittedUrl, setSubmittedUrl] = useState('');
 
-  useEffect(() => {
-    const urlInput = document.getElementsByName('url')[0] as HTMLInputElement | undefined;
-    if (urlInput) {
-        setUrlValue(urlInput.value);
-    }
-  }, [state]);
-
+  const handleFormAction = (formData: FormData) => {
+    const url = formData.get('url') as string || '';
+    setSubmittedUrl(url);
+    formAction(formData);
+  };
+  
   useEffect(() => {
     if (state?.status === 'success' && state.message) {
       toast({
@@ -197,7 +208,7 @@ export default function ArticleGenerator() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={formAction} className="space-y-6">
+          <form action={handleFormAction} className="space-y-6">
             <div className="space-y-2">
               <Label htmlFor="mainKeywords" className="text-base">
                 <KeyRound className="inline-block mr-2 h-4 w-4" />
@@ -252,7 +263,7 @@ export default function ArticleGenerator() {
                                    <div className="flex gap-4">
                                        <div className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-primary-foreground font-bold text-lg">{index + 1}</div>
                                        <div className="flex-1">
-                                            <ResultItem item={item} url={urlValue} />
+                                            <ResultItem item={item} url={submittedUrl} />
                                        </div>
                                    </div>
                                    {index < state.data.length - 1 && <Separator />}
