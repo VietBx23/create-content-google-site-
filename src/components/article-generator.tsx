@@ -13,8 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 
-function SubmitButton() {
-  const { pending } = useActionState(createArticleAction, null);
+function SubmitButton({ pending }: { pending: boolean }) {
   return (
     <Button type="submit" disabled={pending} className="w-full text-lg py-6">
       {pending ? (
@@ -155,7 +154,7 @@ function ResultItem({ item, url }: { item: ProcessedArticle; url: string }) {
 
 export default function ArticleGenerator() {
   const initialState: FormState = null;
-  const [state, formAction] = useActionState(createArticleAction, initialState);
+  const [state, formAction, isPending] = useActionState(createArticleAction, initialState);
   const { toast } = useToast();
   const resultRef = useRef<HTMLDivElement>(null);
   const [urlValue, setUrlValue] = useState('');
@@ -183,9 +182,8 @@ export default function ArticleGenerator() {
     }
   }, [state, toast]);
 
-  const { pending } = useActionState(createArticleAction, null);
   const hasData = state?.status === 'success' && state.data && state.data.length > 0;
-  const showResultBlock = pending || hasData;
+  const showResultBlock = isPending || hasData;
 
   return (
     <div className="space-y-12">
@@ -233,7 +231,7 @@ export default function ArticleGenerator() {
               />
               {state?.errors?.url && <p id="url-error" className="text-sm text-destructive">{state.errors.url[0]}</p>}
             </div>
-            <SubmitButton />
+            <SubmitButton pending={isPending}/>
           </form>
         </CardContent>
       </Card>
@@ -245,7 +243,7 @@ export default function ArticleGenerator() {
                     <CardTitle className="font-headline text-2xl">Kết quả</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                   {pending ? (
+                   {isPending ? (
                        <ResultSkeleton />
                    ) : hasData && (
                        <div className="space-y-8">
@@ -269,3 +267,5 @@ export default function ArticleGenerator() {
     </div>
   );
 }
+
+    
