@@ -32,22 +32,22 @@ function CopyButton({ textToCopy, label, icon: Icon = Copy }: { textToCopy: stri
 
     const handleCopy = () => {
         if (!navigator.clipboard) {
-            toast({ variant: 'destructive', title: 'Lỗi', description: 'Trình duyệt của bạn không hỗ trợ API clipboard.'});
+            toast({ variant: 'destructive', title: '错误', description: '您的浏览器不支持剪贴板 API。'});
             return;
         };
         navigator.clipboard.writeText(textToCopy).then(() => {
             setCopied(true);
-            toast({title: 'Thành công', description: `${label} đã được sao chép!`});
+            toast({title: '成功', description: `${label}已复制！`});
             setTimeout(() => setCopied(false), 2000);
         }).catch(err => {
-            toast({ variant: 'destructive', title: 'Lỗi', description: `Không thể sao chép ${label}.`});
+            toast({ variant: 'destructive', title: '错误', description: `无法复制 ${label}。`});
         });
     };
 
     return (
-        <Button variant="outline" size="sm" onClick={handleCopy} aria-label={`Sao chép ${label}`}>
+        <Button variant="outline" size="sm" onClick={handleCopy} aria-label={`复制 ${label}`}>
             {copied ? <Check className="h-4 w-4 text-green-500" /> : <Icon className="h-4 w-4" />}
-            <span className="ml-2 hidden sm:inline">{`Sao chép ${label}`}</span>
+            <span className="ml-2 hidden sm:inline">{`复制${label}`}</span>
         </Button>
     );
 }
@@ -58,14 +58,14 @@ function CopyHtmlButton({ htmlContent, textContent, url, label }: { htmlContent:
 
     const handleCopy = async () => {
         if (!navigator.clipboard || !navigator.clipboard.write) {
-            toast({ variant: 'destructive', title: 'Lỗi', description: 'Trình duyệt của bạn không hỗ trợ API clipboard nâng cao.'});
+            toast({ variant: 'destructive', title: '错误', description: '您的浏览器不支持高级剪贴板 API。'});
             try {
                 await navigator.clipboard.writeText(textContent);
-                toast({title: 'Thành công', description: `${label} (văn bản thuần túy) đã được sao chép!`});
+                toast({title: '成功', description: `${label}（纯文本）已复制！`});
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
             } catch (err) {
-                toast({ variant: 'destructive', title: 'Lỗi', description: `Không thể sao chép ${label} dưới dạng văn bản.`});
+                toast({ variant: 'destructive', title: '错误', description: `无法以文本形式复制 ${label}。`});
             }
             return;
         }
@@ -76,14 +76,14 @@ function CopyHtmlButton({ htmlContent, textContent, url, label }: { htmlContent:
             
             if (typeof ClipboardItem === 'undefined') {
                  await navigator.clipboard.writeText(textContent);
-                 toast({title: 'Thành công', description: `${label} (văn bản thuần túy) đã được sao chép!`});
+                 toast({title: '成功', description: `${label}（纯文本）已复制！`});
             } else {
                 const clipboardItem = new ClipboardItem({
                     'text/html': htmlBlob,
                     'text/plain': textBlob,
                 });
                 await navigator.clipboard.write([clipboardItem]);
-                toast({title: 'Thành công', description: `${label} (HTML) đã được sao chép!`});
+                toast({title: '成功', description: `${label}（HTML）已复制！`});
             }
             
             setCopied(true);
@@ -92,9 +92,9 @@ function CopyHtmlButton({ htmlContent, textContent, url, label }: { htmlContent:
             console.error('Copy HTML failed', error);
             try {
                 await navigator.clipboard.writeText(textContent);
-                toast({title: 'Thành công (dự phòng)', description: `${label} (văn bản thuần túy) đã được sao chép.`});
+                toast({title: '成功（备用）', description: `${label}（纯文本）已复制。`});
             } catch (textErr) {
-                 toast({ variant: 'destructive', title: 'Lỗi', description: `Không thể sao chép ${label} dưới dạng HTML hoặc văn bản.`});
+                 toast({ variant: 'destructive', title: '错误', description: `无法以 HTML 或文本形式复制 ${label}。`});
             }
         }
     };
@@ -102,7 +102,7 @@ function CopyHtmlButton({ htmlContent, textContent, url, label }: { htmlContent:
     return (
         <Button variant="outline" size="sm" onClick={handleCopy}>
              {copied ? <Check className="h-4 w-4 text-green-500" /> : <Clipboard className="h-4 w-4" />}
-            <span className="ml-2 hidden sm:inline">{`Sao chép ${label}`}</span>
+            <span className="ml-2 hidden sm:inline">{`复制${label}`}</span>
         </Button>
     );
 }
@@ -142,9 +142,9 @@ function ResultItem({ item, index, url }: { item: ProcessedArticle; index: numbe
                  </a>
             </div>
             <div className="flex items-center justify-end gap-2 flex-wrap">
-                <CopyHtmlButton htmlContent={item.output.title} textContent={item.output.title} url={fullUrl} label="Tiêu đề"/>
-                <CopyButton textToCopy={subKeywordsString} label="Từ khóa phụ" icon={Tag}/>
-                <CopyButton textToCopy={bingSearchUrl} label="URL Bing" icon={Search}/>
+                <CopyHtmlButton htmlContent={item.output.title} textContent={item.output.title} url={fullUrl} label="标题"/>
+                <CopyButton textToCopy={subKeywordsString} label="子关键词" icon={Tag}/>
+                <CopyButton textToCopy={bingSearchUrl} label="必应网址" icon={Search}/>
             </div>
         </div>
     );
@@ -166,14 +166,14 @@ export default function ArticleGenerator() {
   useEffect(() => {
     if (state?.status === 'success' && state.message) {
       toast({
-        title: 'Thành công',
+        title: '成功',
         description: state.message,
       });
       resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (state?.status === 'error' && state.message) {
       toast({
         variant: 'destructive',
-        title: 'Lỗi',
+        title: '错误',
         description: state.message,
       });
     }
@@ -187,10 +187,10 @@ export default function ArticleGenerator() {
       <Card className="w-full shadow-lg border-t-4 border-primary">
         <CardHeader>
           <CardTitle className="font-headline text-2xl">
-            Tạo nội dung hàng loạt
+            批量内容生成
           </CardTitle>
             <CardDescription>
-            Nhập danh sách từ khóa chính (mỗi từ một dòng) và URL. AI sẽ tạo ra tiêu đề và các từ khóa liên quan cho mỗi mục.
+            输入主关键词列表（每行一个）和URL。AI将为每个条目生成标题和相关关键词。
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -198,12 +198,12 @@ export default function ArticleGenerator() {
             <div className="space-y-2">
               <Label htmlFor="mainKeywords" className="text-base">
                 <KeyRound className="inline-block mr-2 h-4 w-4" />
-                Danh sách từ khóa chính (mỗi từ một dòng)
+                主关键词列表（每行一个）
               </Label>
               <Textarea
                 id="mainKeywords"
                 name="mainKeywords"
-                placeholder="Ví dụ:&#10;在线博彩公司&#10;正规赌博平台"
+                placeholder="例如:&#10;在线博彩公司&#10;正规赌博平台"
                 required
                 className="text-base min-h-[120px]"
                 aria-describedby="mainKeywords-error"
@@ -214,13 +214,13 @@ export default function ArticleGenerator() {
             <div className="space-y-2">
               <Label htmlFor="url" className="text-base">
                 <LinkIcon className="inline-block mr-2 h-4 w-4" />
-                URL mục tiêu
+                目标URL
               </Label>
               <Input
                 id="url"
                 name="url"
                 type="text"
-                placeholder="ví dụ: 191.run"
+                placeholder="例如: 191.run"
                 required
                 className="text-base"
                 aria-describedby="url-error"
@@ -237,7 +237,7 @@ export default function ArticleGenerator() {
         <div ref={resultRef}>
             <Card className="w-full shadow-lg animate-in fade-in-50 duration-500">
                 <CardHeader>
-                    <CardTitle className="font-headline text-2xl">Kết quả</CardTitle>
+                    <CardTitle className="font-headline text-2xl">结果</CardTitle>
                 </CardHeader>
                 <CardContent>
                    {isPending ? (
@@ -256,5 +256,3 @@ export default function ArticleGenerator() {
     </div>
   );
 }
-
-    

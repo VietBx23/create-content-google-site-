@@ -14,7 +14,7 @@ export default function Home() {
             中文文章生成器
           </h1>
           <p className="text-lg text-muted-foreground max-w-xl mx-auto">
-            输入一个核心主题和链接，我们的人工智能将为您创作一篇结构完整、内容丰富的中文文章。
+            输入核心主题和链接，我们的人工智能将为您创作结构完整、内容丰富的中文文章。
           </p>
         </header>
         <ArticleGenerator />
