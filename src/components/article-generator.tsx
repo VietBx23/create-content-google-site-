@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { useActionState } from 'react';
 import { Clipboard, Link as LinkIcon, Loader2, KeyRound, Wand2, Check, Copy, Search, Tag, ExternalLink } from 'lucide-react';
 import { createArticleAction, type FormState, type ProcessedArticle } from '@/app/actions';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 
 function SubmitButton() {
-  const { pending } = useFormStatus();
+  const { pending } = useActionState(createArticleAction, null);
   return (
     <Button type="submit" disabled={pending} className="w-full text-lg py-6">
       {pending ? (
@@ -33,20 +33,20 @@ function CopyButton({ textToCopy }: { textToCopy: string }) {
 
     const handleCopy = () => {
         if (!navigator.clipboard) {
-            toast({ variant: 'destructive', title: '复制失败', description: '您的浏览器不支持剪贴板API。'});
+            toast({ variant: 'destructive', title: 'Lỗi', description: 'Trình duyệt của bạn không hỗ trợ API clipboard.'});
             return;
         };
         navigator.clipboard.writeText(textToCopy).then(() => {
             setCopied(true);
-            toast({title: '成功', description: '已复制到剪贴板！'});
+            toast({title: 'Thành công', description: 'Đã sao chép vào clipboard!'});
             setTimeout(() => setCopied(false), 2000);
         }).catch(err => {
-            toast({ variant: 'destructive', title: '复制失败', description: '无法写入剪贴板。'});
+            toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể ghi vào clipboard.'});
         });
     };
 
     return (
-        <Button variant="outline" size="sm" onClick={handleCopy} aria-label={`复制`}>
+        <Button variant="outline" size="sm" onClick={handleCopy} aria-label={`Sao chép`}>
             {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
             <span className="ml-2">Sao chép</span>
         </Button>
@@ -59,7 +59,7 @@ function CopyHtmlButton({ htmlContent, url }: { htmlContent: string; url: string
 
     const handleCopy = async () => {
         if (!navigator.clipboard || !navigator.clipboard.write) {
-            toast({ variant: 'destructive', title: '复制失败', description: '您的浏览器不支持高级剪贴板API。'});
+            toast({ variant: 'destructive', title: 'Lỗi', description: 'Trình duyệt của bạn không hỗ trợ API clipboard nâng cao.'});
             return;
         }
 
@@ -71,7 +71,7 @@ function CopyHtmlButton({ htmlContent, url }: { htmlContent: string; url: string
             if (typeof ClipboardItem === 'undefined') {
                  // Fallback to copying plain text if ClipboardItem is not supported.
                  await navigator.clipboard.writeText(htmlContent);
-                 toast({title: '成功', description: 'Đã sao chép tiêu đề (văn bản thuần túy)!'});
+                 toast({title: 'Thành công', description: 'Đã sao chép tiêu đề (văn bản thuần túy)!'});
             } else {
                 const clipboardItem = new ClipboardItem({
                     'text/html': htmlBlob,
@@ -79,14 +79,14 @@ function CopyHtmlButton({ htmlContent, url }: { htmlContent: string; url: string
                 });
 
                 await navigator.clipboard.write([clipboardItem]);
-                toast({title: '成功', description: 'HTML tiêu đề đã được sao chép!'});
+                toast({title: 'Thành công', description: 'Đã sao chép tiêu đề HTML!'});
             }
             
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch (error) {
             console.error('Copy HTML failed', error);
-            toast({ variant: 'destructive', title: '复制失败', description: 'Không thể sao chép dưới dạng HTML.'});
+            toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể sao chép dưới dạng HTML.'});
         }
     };
 
@@ -141,7 +141,7 @@ function ResultItem({ item, url }: { item: ProcessedArticle; url: string }) {
             </div>
 
             <div className="space-y-2">
-                <Label className="font-semibold text-base">URL Bing Search</Label>
+                <Label className="font-semibold text-base">URL tìm kiếm Bing</Label>
                 <div className="flex items-center gap-2">
                      <a href={bingSearchUrl} target="_blank" rel="noopener noreferrer" className="p-4 border rounded-md bg-muted text-sm text-blue-600 hover:underline flex-1 truncate">
                         {bingSearchUrl}
@@ -155,7 +155,7 @@ function ResultItem({ item, url }: { item: ProcessedArticle; url: string }) {
 
 export default function ArticleGenerator() {
   const initialState: FormState = null;
-  const [state, formAction] = React.useActionState(createArticleAction, initialState);
+  const [state, formAction] = useActionState(createArticleAction, initialState);
   const { toast } = useToast();
   const resultRef = useRef<HTMLDivElement>(null);
   const [urlValue, setUrlValue] = useState('');
@@ -183,7 +183,7 @@ export default function ArticleGenerator() {
     }
   }, [state, toast]);
 
-  const { pending } = useFormStatus();
+  const { pending } = useActionState(createArticleAction, null);
   const hasData = state?.status === 'success' && state.data && state.data.length > 0;
   const showResultBlock = pending || hasData;
 
@@ -219,7 +219,7 @@ export default function ArticleGenerator() {
             <div className="space-y-2">
               <Label htmlFor="url" className="text-base">
                 <LinkIcon className="inline-block mr-2 h-4 w-4" />
-                目标URL
+                URL mục tiêu
               </Label>
               <Input
                 id="url"
@@ -242,7 +242,7 @@ export default function ArticleGenerator() {
         <div ref={resultRef}>
             <Card className="w-full shadow-lg animate-in fade-in-50 duration-500">
                 <CardHeader>
-                    <CardTitle className="font-headline text-2xl">Kết quả tạo</CardTitle>
+                    <CardTitle className="font-headline text-2xl">Kết quả</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
                    {pending ? (
