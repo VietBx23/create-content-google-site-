@@ -34,8 +34,8 @@ export async function generateChineseArticle(input: GenerateChineseArticleInput)
 const generateKeywordsPrompt = ai.definePrompt({
   name: 'generateKeywordsPrompt',
   input: {schema: GenerateChineseArticleInputSchema},
-  output: {schema: z.object({keywords: z.array(z.string()).describe('An array of exactly 3 related Chinese keywords.')})},
-  prompt: `你是一位专业的中文SEO内容策略师。请根据用户提供的主关键词，生成3个与之高度相关的中文长尾关键词。
+  output: {schema: z.object({keywords: z.array(z.string()).describe('An array of exactly 4 related Chinese keywords.')})},
+  prompt: `你是一位专业的中文SEO内容策略师。请根据用户提供的主关键词，生成4个与之高度相关的中文长尾关键词。
 
 主关键词: {{{mainKeyword}}}`, 
 });
@@ -48,7 +48,7 @@ const generateTitlePrompt = ai.definePrompt({
     keywords: z.array(z.string()),
   })},
   output: {schema: z.object({title: z.string().describe('The generated title of the article.')})},
-  prompt: `你是一位专业的中文标题创作专家。请根据以下格式创建标题： [主关键词]【网址：[URL]】[关键词1][关键词2][关键词3]
+  prompt: `你是一位专业的中文标题创作专家。请根据以下格式创建标题： [主关键词]【网址：[URL]】[关键词1]-[关键词2]-[关键词3]-[关键词4]
 
 主关键词: {{{mainKeyword}}}
 URL: {{{url}}}
@@ -75,6 +75,7 @@ const generateContentPrompt = ai.definePrompt({
 
 **强制要求**:
 *   文章风格应专业、客观、具有说服力。
+*   **文章内容需要简洁明了，突出重点。**
 *   文章内容必须与标题高度相关，逻辑连贯。
 *   **必须在文章中自然地包含主关键词 ({{{mainKeyword}}}) 和所有相关关键词 ({{#each keywords}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}})。**
 *   **在文章主体的一个合适且自然的位置，无缝地插入用户提供的URL地址 ({{{url}}})。不要在文章开头或结尾添加URL。**
