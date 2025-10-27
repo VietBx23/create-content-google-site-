@@ -1,8 +1,8 @@
 
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useFormState, useFormStatus } from 'react-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { Clipboard, Link as LinkIcon, Loader2, KeyRound, Wand2, Check, Copy, Search, Tag, ExternalLink } from 'lucide-react';
 import { createArticleAction, type FormState, type ProcessedArticle } from '@/app/actions';
 import { Button } from '@/components/ui/button';
@@ -66,14 +66,23 @@ function CopyHtmlButton({ htmlContent, url }: { htmlContent: string; url: string
         try {
             const htmlBlob = new Blob([`<a href="${url}" target="_blank">${htmlContent}</a>`], { type: 'text/html' });
             const textBlob = new Blob([htmlContent], { type: 'text/plain' });
-            const clipboardItem = new ClipboardItem({
-                'text/html': htmlBlob,
-                'text/plain': textBlob,
-            });
+            // The ClipboardItem interface is not available in all browsers, so we need to check for it.
+            // It is also only available in secure contexts (HTTPS).
+            if (typeof ClipboardItem === 'undefined') {
+                 // Fallback to copying plain text if ClipboardItem is not supported.
+                 await navigator.clipboard.writeText(htmlContent);
+                 toast({title: '成功', description: 'Đã sao chép tiêu đề (văn bản thuần túy)!'});
+            } else {
+                const clipboardItem = new ClipboardItem({
+                    'text/html': htmlBlob,
+                    'text/plain': textBlob,
+                });
 
-            await navigator.clipboard.write([clipboardItem]);
+                await navigator.clipboard.write([clipboardItem]);
+                toast({title: '成功', description: 'HTML tiêu đề đã được sao chép!'});
+            }
+            
             setCopied(true);
-            toast({title: '成功', description: 'HTML tiêu đề đã được sao chép!'});
             setTimeout(() => setCopied(false), 2000);
         } catch (error) {
             console.error('Copy HTML failed', error);
@@ -146,9 +155,17 @@ function ResultItem({ item, url }: { item: ProcessedArticle; url: string }) {
 
 export default function ArticleGenerator() {
   const initialState: FormState = null;
-  const [state, formAction] = useFormState(createArticleAction, initialState);
+  const [state, formAction] = React.useActionState(createArticleAction, initialState);
   const { toast } = useToast();
   const resultRef = useRef<HTMLDivElement>(null);
+  const [urlValue, setUrlValue] = useState('');
+
+  useEffect(() => {
+    const urlInput = document.getElementsByName('url')[0] as HTMLInputElement | undefined;
+    if (urlInput) {
+        setUrlValue(urlInput.value);
+    }
+  }, [state]);
 
   useEffect(() => {
     if (state?.status === 'success' && state.message) {
@@ -169,7 +186,6 @@ export default function ArticleGenerator() {
   const { pending } = useFormStatus();
   const hasData = state?.status === 'success' && state.data && state.data.length > 0;
   const showResultBlock = pending || hasData;
-  const urlValue = (typeof window !== 'undefined' && (document.getElementsByName('url')[0] as HTMLInputElement)?.value) || '';
 
   return (
     <div className="space-y-12">
