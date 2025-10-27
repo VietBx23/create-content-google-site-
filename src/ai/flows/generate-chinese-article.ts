@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -33,15 +34,16 @@ const generateTitlePrompt = ai.definePrompt({
   name: 'generateTitlePrompt',
   input: {schema: GenerateChineseArticleInputSchema},
   output: {schema: z.object({title: z.string().describe('The generated title.')})},
-  prompt: `你是一位专业的中文内容营销专家。请根据以下格式和要求创建一段引人入胜的描述性标题：
+  prompt: `你是一位专业的中文内容营销专家和SEO大师。请根据以下格式和要求，为给定的“主关键词”和“URL”创作一段极具吸引力且内容详实的描述性标题。
 
 格式：[主关键词]【网址：[URL]】[详细描述]
 
 要求：
-- "主关键词" 和 "URL" 将由用户提供。
-- "[详细描述]" 部分必须是一段流畅、详细且吸引人的段落，长度约150-200个中文字符。
-- 这段描述需要自然地介绍与主关键词相关的背景、优势或服务，就像一个网站或品牌的简介。
-- 整个输出结果应该是一个完整的字符串，严格遵循上述格式，不要添加任何额外的文字、标题或解释。
+- “主关键词” 和 “URL” 将由用户提供。
+- “[详细描述]”部分必须是一篇流畅、详尽、专业且引人入sheng的段落，长度严格控制在250-300个中文字符之间。
+- 这段描述需要深入探讨与主关键词相关的背景、核心优势、特色服务或独特价值，使其读起来像一个权威网站或知名品牌的官方简介。
+- 描述内容必须具有说服力，能够激发读者的兴趣和信任。
+- 整个输出结果应该是一个完整、无缝的字符串，严格遵循上述格式，不要添加任何额外的文字、标题、换行符或解释。
 
 主关键词: {{{mainKeyword}}}
 URL: {{{url}}}`,
@@ -50,8 +52,13 @@ URL: {{{url}}}`,
 const generateSubKeywordsPrompt = ai.definePrompt({
     name: 'generateSubKeywordsPrompt',
     input: {schema: z.object({mainKeyword: z.string()})},
-    output: {schema: z.object({subKeywords: z.array(z.string()).describe('An array of exactly 5 related Chinese keywords.')})},
-    prompt: `你是一位专业的中文SEO内容策略师。请根据用户提供的主关键词，生成5个与之高度相关的中文关键词。
+    output: {schema: z.object({subKeywords: z.array(z.string()).describe('An array of exactly 5 related, long-tail Chinese keywords.')})},
+    prompt: `你是一位顶级的中文SEO内容策略师。根据用户提供的主关键词，请生成5个具有深度和商业价值的长尾关键词短语。
+
+要求：
+- 每个关键词都应该是一个有意义的短语，而不仅仅是单个词汇。
+- 这些关键词需要高度相关，并能覆盖用户不同的搜索意图。
+- 关键词之间要有逻辑关联，可以层层递进。
 
 主关键词: {{{mainKeyword}}}`,
 });
@@ -64,10 +71,13 @@ const generateChineseArticleFlow = ai.defineFlow(
     outputSchema: GenerateChineseArticleOutputSchema,
   },
   async input => {
-    const titleResult = await generateTitlePrompt(input);
+    // We can run these prompts in parallel to save time
+    const [titleResult, subKeywordsResult] = await Promise.all([
+        generateTitlePrompt(input),
+        generateSubKeywordsPrompt({ mainKeyword: input.mainKeyword })
+    ]);
+    
     const title = titleResult.output?.title || '';
-
-    const subKeywordsResult = await generateSubKeywordsPrompt({ mainKeyword: input.mainKeyword });
     const subKeywords = subKeywordsResult.output?.subKeywords || [];
 
     return {

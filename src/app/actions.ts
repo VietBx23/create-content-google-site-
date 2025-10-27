@@ -8,16 +8,21 @@ import {
 } from '@/ai/flows/generate-chinese-article';
 
 const ArticleSchema = z.object({
-  mainKeyword: z.string({required_error: '请输入主关键词'}).min(1, '主关键词不能为空'),
+  mainKeywords: z.string({required_error: '请输入主关键词'}).min(1, '主关键词不能为空'),
   url: z.string({required_error: '请输入URL'}).min(1, 'URL不能为空'),
 });
+
+export type ProcessedArticle = {
+  originalKeyword: string;
+  output: GenerateChineseArticleOutput;
+};
 
 export type FormState = {
   status: 'error' | 'success';
   message: string;
-  data?: GenerateChineseArticleOutput;
+  data?: ProcessedArticle[];
   errors?: {
-    mainKeyword?: string[];
+    mainKeywords?: string[];
     url?: string[];
   };
 } | null;
@@ -27,7 +32,7 @@ export async function createArticleAction(
   formData: FormData
 ): Promise<FormState> {
   const validatedFields = ArticleSchema.safeParse({
-    mainKeyword: formData.get('mainKeyword'),
+    mainKeywords: formData.get('mainKeywords'),
     url: formData.get('url'),
   });
 
@@ -39,26 +44,47 @@ export async function createArticleAction(
       errors: fieldErrors,
     };
   }
+  
+  const { mainKeywords, url } = validatedFields.data;
 
-  const displayUrl = validatedFields.data.url;
+  const keywords = mainKeywords.split('\n').map(k => k.trim()).filter(k => k.length > 0);
+  
+  if (keywords.length === 0) {
+      return {
+          status: 'error',
+          message: '请输入至少一个有效的主关键词。',
+          errors: { mainKeywords: ['请输入至少一个有效的主关键词。'] },
+      };
+  }
+
+  const displayUrl = url;
   let fullUrl = displayUrl;
   if (!fullUrl.startsWith('http://') && !fullUrl.startsWith('https://')) {
     fullUrl = 'https://' + fullUrl;
   }
   
-  const aiInput = {
-      mainKeyword: validatedFields.data.mainKeyword,
-      url: fullUrl,
-  }
-
   try {
-    const result = await generateChineseArticle(aiInput);
+    const results = await Promise.all(
+        keywords.map(async (keyword) => {
+            const aiInput = {
+                mainKeyword: keyword,
+                url: displayUrl,
+            };
+            const result = await generateChineseArticle(aiInput);
+            return {
+                originalKeyword: keyword,
+                output: result,
+            };
+        })
+    );
 
-    if (!result.title || !result.subKeywords || result.subKeywords.length === 0) {
-      return { status: 'error', message: 'AI未能生成完整内容，请调整关键词后重试。' };
+    const successfulResults = results.filter(r => r.output.title && r.output.subKeywords && r.output.subKeywords.length > 0);
+
+    if (successfulResults.length === 0) {
+      return { status: 'error', message: 'AI未能为任何关键词生成完整内容，请调整后重试。' };
     }
     
-    return { status: 'success', message: '生成成功！', data: result };
+    return { status: 'success', message: `成功生成 ${successfulResults.length}/${keywords.length} 个内容！`, data: successfulResults };
   } catch (error) {
     console.error('Error generating content:', error);
     return { status: 'error', message: 'AI服务暂时不可用，请稍后重试。' };

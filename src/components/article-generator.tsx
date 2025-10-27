@@ -1,16 +1,17 @@
+
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
-import { Clipboard, Link as LinkIcon, Loader2, KeyRound, Wand2, Check, Copy, Search, Tag } from 'lucide-react';
-import { createArticleAction, type FormState } from '@/app/actions';
+import { Clipboard, Link as LinkIcon, Loader2, KeyRound, Wand2, Check, Copy, Search, Tag, ExternalLink } from 'lucide-react';
+import { createArticleAction, type FormState, type ProcessedArticle } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Badge } from '@/components/ui/badge';
-import React from 'react';
+import { Textarea } from '@/components/ui/textarea';
+import { Separator } from '@/components/ui/separator';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -26,52 +27,122 @@ function SubmitButton() {
   );
 }
 
-function CopyInput({ label, value }: { label: string, value: string }) {
-    const [copied, setCopied] = React.useState(false);
-    const inputRef = useRef<HTMLInputElement>(null);
+function CopyButton({ textToCopy }: { textToCopy: string }) {
+    const [copied, setCopied] = useState(false);
+    const {toast} = useToast();
 
     const handleCopy = () => {
-        if (!navigator.clipboard || !value) return;
-        navigator.clipboard.writeText(value);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        if (!navigator.clipboard) {
+            toast({ variant: 'destructive', title: '复制失败', description: '您的浏览器不支持剪贴板API。'});
+            return;
+        };
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            setCopied(true);
+            toast({title: '成功', description: '已复制到剪贴板！'});
+            setTimeout(() => setCopied(false), 2000);
+        }).catch(err => {
+            toast({ variant: 'destructive', title: '复制失败', description: '无法写入剪贴板。'});
+        });
     };
 
     return (
-        <div className="space-y-2">
-            <Label className="font-semibold text-base">{label}</Label>
-            <div className="flex items-center gap-2">
-                <Input
-                    ref={inputRef}
-                    readOnly
-                    value={value}
-                    className="flex-1 bg-muted border-none text-sm"
-                />
-                <Button variant="ghost" size="icon" onClick={handleCopy} aria-label={`复制 ${label}`}>
-                    {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
-                </Button>
+        <Button variant="outline" size="sm" onClick={handleCopy} aria-label={`复制`}>
+            {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+            <span className="ml-2">Sao chép</span>
+        </Button>
+    );
+}
+
+function CopyHtmlButton({ htmlContent, url }: { htmlContent: string; url: string }) {
+    const [copied, setCopied] = useState(false);
+    const {toast} = useToast();
+
+    const handleCopy = async () => {
+        if (!navigator.clipboard || !navigator.clipboard.write) {
+            toast({ variant: 'destructive', title: '复制失败', description: '您的浏览器不支持高级剪贴板API。'});
+            return;
+        }
+
+        try {
+            const htmlBlob = new Blob([`<a href="${url}" target="_blank">${htmlContent}</a>`], { type: 'text/html' });
+            const textBlob = new Blob([htmlContent], { type: 'text/plain' });
+            const clipboardItem = new ClipboardItem({
+                'text/html': htmlBlob,
+                'text/plain': textBlob,
+            });
+
+            await navigator.clipboard.write([clipboardItem]);
+            setCopied(true);
+            toast({title: '成功', description: 'HTML tiêu đề đã được sao chép!'});
+            setTimeout(() => setCopied(false), 2000);
+        } catch (error) {
+            console.error('Copy HTML failed', error);
+            toast({ variant: 'destructive', title: '复制失败', description: 'Không thể sao chép dưới dạng HTML.'});
+        }
+    };
+
+    return (
+        <Button variant="outline" size="sm" onClick={handleCopy}>
+             {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+            <span className="ml-2">Sao chép Tiêu đề (HTML)</span>
+        </Button>
+    );
+}
+
+
+const ResultSkeleton = () => (
+    <div className="space-y-6">
+        {[...Array(3)].map((_, i) => (
+            <React.Fragment key={i}>
+                <div className="space-y-4">
+                    <div className="h-6 w-1/4 bg-muted rounded animate-pulse"></div>
+                    <div className="h-10 w-full bg-muted rounded animate-pulse"></div>
+                     <div className="h-8 w-1/3 bg-muted rounded animate-pulse"></div>
+                </div>
+                {i < 2 && <Separator/>}
+            </React.Fragment>
+        ))}
+    </div>
+);
+
+
+function ResultItem({ item, url }: { item: ProcessedArticle; url: string }) {
+    const subKeywordsString = item.output.subKeywords.join(', ');
+    const bingSearchUrl = `https://www.bing.com/search?q=${encodeURIComponent(item.output.subKeywords.join(' '))}`;
+
+    let fullUrl = url;
+    if (!fullUrl.startsWith('http://') && !fullUrl.startsWith('https://')) {
+        fullUrl = 'https://' + fullUrl;
+    }
+
+    return (
+        <div className="space-y-4">
+            <div className="space-y-2">
+                <Label className="font-semibold text-base">Tiêu đề</Label>
+                 <a href={fullUrl} target="_blank" rel="noopener noreferrer" className="block p-4 border rounded-md bg-muted text-foreground hover:bg-muted/80 transition-colors" title={item.output.title}>
+                    {item.output.title}
+                 </a>
+                <CopyHtmlButton htmlContent={item.output.title} url={fullUrl} />
+            </div>
+
+            <div className="space-y-2">
+                <Label className="font-semibold text-base">5 từ khóa phụ</Label>
+                <p className="p-4 border rounded-md bg-muted text-sm">{subKeywordsString}</p>
+                <CopyButton textToCopy={subKeywordsString} />
+            </div>
+
+            <div className="space-y-2">
+                <Label className="font-semibold text-base">URL Bing Search</Label>
+                <div className="flex items-center gap-2">
+                     <a href={bingSearchUrl} target="_blank" rel="noopener noreferrer" className="p-4 border rounded-md bg-muted text-sm text-blue-600 hover:underline flex-1 truncate">
+                        {bingSearchUrl}
+                     </a>
+                    <CopyButton textToCopy={bingSearchUrl} />
+                </div>
             </div>
         </div>
     );
 }
-
-const ResultSkeleton = () => (
-    <div className="space-y-6">
-        <div className="space-y-2">
-            <div className="h-6 w-1/4 bg-muted rounded animate-pulse"></div>
-            <div className="h-10 w-full bg-muted rounded animate-pulse"></div>
-        </div>
-        <div className="space-y-2">
-            <div className="h-6 w-1/3 bg-muted rounded animate-pulse"></div>
-            <div className="h-10 w-full bg-muted rounded animate-pulse"></div>
-        </div>
-        <div className="space-y-2">
-            <div className="h-6 w-1/2 bg-muted rounded animate-pulse"></div>
-            <div className="h-10 w-full bg-muted rounded animate-pulse"></div>
-        </div>
-    </div>
-);
-
 
 export default function ArticleGenerator() {
   const initialState: FormState = null;
@@ -82,57 +153,52 @@ export default function ArticleGenerator() {
   useEffect(() => {
     if (state?.status === 'success' && state.message) {
       toast({
-        title: '成功',
+        title: 'Thành công',
         description: state.message,
       });
       resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (state?.status === 'error' && state.message) {
       toast({
         variant: 'destructive',
-        title: '错误',
+        title: 'Lỗi',
         description: state.message,
       });
     }
   }, [state, toast]);
 
   const { pending } = useFormStatus();
-  const hasData = !!state?.data;
+  const hasData = state?.status === 'success' && state.data && state.data.length > 0;
   const showResultBlock = pending || hasData;
-
-  const subKeywordsString = state?.data?.subKeywords.join(', ') || '';
-  const bingSearchUrl = state?.data?.subKeywords && state.data.subKeywords.length > 0
-    ? `https://www.bing.com/search?q=${encodeURIComponent(state.data.subKeywords.join(' '))}`
-    : '';
+  const urlValue = (typeof window !== 'undefined' && (document.getElementsByName('url')[0] as HTMLInputElement)?.value) || '';
 
   return (
     <div className="space-y-12">
       <Card className="w-full shadow-lg border-t-4 border-primary">
         <CardHeader>
           <CardTitle className="font-headline text-2xl">
-            生成您的内容
+            Tạo nội dung hàng loạt
           </CardTitle>
             <CardDescription>
-            填写下方信息，AI 将为您创作独特的标题和关键词。
+            Nhập danh sách từ khóa chính (mỗi từ một dòng) và URL. AI sẽ tạo ra tiêu đề và các từ khóa liên quan cho mỗi mục.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form action={formAction} className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="mainKeyword" className="text-base">
+              <Label htmlFor="mainKeywords" className="text-base">
                 <KeyRound className="inline-block mr-2 h-4 w-4" />
-                主关键词
+                Danh sách từ khóa chính (mỗi từ một dòng)
               </Label>
-              <Input
-                id="mainKeyword"
-                name="mainKeyword"
-                type="text"
-                placeholder="例如：在线博彩公司"
+              <Textarea
+                id="mainKeywords"
+                name="mainKeywords"
+                placeholder="Ví dụ:&#10;在线博彩公司&#10;正规赌博平台"
                 required
-                className="text-base"
-                aria-describedby="mainKeyword-error"
-                aria-invalid={!!state?.errors?.mainKeyword}
+                className="text-base min-h-[120px]"
+                aria-describedby="mainKeywords-error"
+                aria-invalid={!!state?.errors?.mainKeywords}
               />
-                {state?.errors?.mainKeyword && <p id="mainKeyword-error" className="text-sm text-destructive">{state.errors.mainKeyword[0]}</p>}
+                {state?.errors?.mainKeywords && <p id="mainKeywords-error" className="text-sm text-destructive">{state.errors.mainKeywords[0]}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="url" className="text-base">
@@ -143,7 +209,7 @@ export default function ArticleGenerator() {
                 id="url"
                 name="url"
                 type="text"
-                placeholder="例如：191.run"
+                placeholder="ví dụ: 191.run"
                 required
                 className="text-base"
                 aria-describedby="url-error"
@@ -160,17 +226,25 @@ export default function ArticleGenerator() {
         <div ref={resultRef}>
             <Card className="w-full shadow-lg animate-in fade-in-50 duration-500">
                 <CardHeader>
-                    <CardTitle className="font-headline text-2xl">生成结果</CardTitle>
+                    <CardTitle className="font-headline text-2xl">Kết quả tạo</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
                    {pending ? (
                        <ResultSkeleton />
                    ) : hasData && (
-                       <>
-                           <CopyInput label="coppy tiêu đề" value={state.data!.title} />
-                           <CopyInput label="coppy 5 từ khóa" value={subKeywordsString} />
-                           <CopyInput label="coppy url bing" value={bingSearchUrl} />
-                       </>
+                       <div className="space-y-8">
+                           {state.data.map((item, index) => (
+                               <React.Fragment key={item.originalKeyword}>
+                                   <div className="flex gap-4">
+                                       <div className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-primary-foreground font-bold text-lg">{index + 1}</div>
+                                       <div className="flex-1">
+                                            <ResultItem item={item} url={urlValue} />
+                                       </div>
+                                   </div>
+                                   {index < state.data.length - 1 && <Separator />}
+                               </React.Fragment>
+                           ))}
+                       </div>
                    )}
                 </CardContent>
             </Card>
