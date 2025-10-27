@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
-import { Clipboard, Link, Loader2, KeyRound, Wand2, Check, ChevronDown, ChevronUp, Copy, Search } from 'lucide-react';
+import { Clipboard, Link as LinkIcon, Loader2, KeyRound, Wand2, Check, ChevronDown, ChevronUp, Copy, Search } from 'lucide-react';
 import { createArticleAction, type FormState } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -112,7 +113,7 @@ export default function ArticleGenerator() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="url" className="text-base">
-                <Link className="inline-block mr-2 h-4 w-4" />
+                <LinkIcon className="inline-block mr-2 h-4 w-4" />
                 目标URL
               </Label>
               <Input
@@ -169,17 +170,31 @@ export default function ArticleGenerator() {
                                       ))}
                                   </div>
                                   <div className="flex items-center gap-2">
-                                    <a href={bingSearchUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
+                                    <Link href={bingSearchUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
                                         <Search className="mr-1 h-4 w-4"/>
-                                        Bing搜索
-                                    </a>
+                                        Bing
+                                    </Link>
                                     <CopyButton textToCopy={rawContentForCopy} label="复制内容" />
                                   </div>
                                 </div>
+                                <div className="border-t border-dashed my-4"></div>
                                 <div
-                                    className="font-body text-lg leading-relaxed text-foreground prose prose-zinc dark:prose-invert max-w-none pt-4"
+                                    className="font-body text-lg leading-relaxed text-foreground prose prose-zinc dark:prose-invert max-w-none"
                                     dangerouslySetInnerHTML={{ __html: state.data.content.replace(/\n/g, '<br />') }}
                                 />
+                                {hasData && (
+                                    <div className="border-t border-dashed pt-4 mt-4 text-sm text-muted-foreground flex flex-col gap-2">
+                                        <div className="flex items-center gap-2">
+                                            <Search className="h-4 w-4" />
+                                            <span>Bing Search URL:</span>
+                                        </div>
+                                        <Input
+                                            readOnly
+                                            value={bingSearchUrl}
+                                            className="bg-muted border-none text-xs"
+                                        />
+                                    </div>
+                                )}
                             </>
                         )}
                     </CardContent>

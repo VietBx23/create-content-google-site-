@@ -48,13 +48,13 @@ const generateTitlePrompt = ai.definePrompt({
     keywords: z.array(z.string()),
   })},
   output: {schema: z.object({title: z.string().describe('The generated title of the article.')})},
-  prompt: `你是一位专业的中文标题创作专家。请根据以下格式创建标题： [主关键词]【网址：[URL]】[关键词1]-[关键词2]-[关键词3]-[关键词4]
+  prompt: `你是一位专业的中文标题创作专家。请根据以下格式创建标题： [主关键词]【网址：[URL]】[关键词1]-[关键词2]-[关键词3]-[关键词4] - [一句话描述]
 
 主关键词: {{{mainKeyword}}}
 URL: {{{url}}}
 相关关键词: {{{keywords}}}
 
-请严格按照格式生成标题，不要添加任何额外的文字或解释。`,
+请严格按照格式生成标题，其中 "一句话描述" 是对主关键词的简短、吸引人的描述。不要添加任何额外的文字或解释。`,
 });
 
 const generateContentPrompt = ai.definePrompt({
