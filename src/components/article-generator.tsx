@@ -1,15 +1,15 @@
-
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
-import { Clipboard, Link, Loader2, KeyRound, Wand2, Check } from 'lucide-react';
+import { Clipboard, Link, Loader2, KeyRound, Wand2, Check, ChevronDown, ChevronUp, Copy } from 'lucide-react';
 import { createArticleAction, type FormState } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -25,10 +25,11 @@ function SubmitButton() {
   );
 }
 
-function CopyButton({ textToCopy }: { textToCopy: string }) {
+function CopyButton({ textToCopy, label }: { textToCopy: string, label: string }) {
     const [copied, setCopied] = useState(false);
 
-    const handleCopy = () => {
+    const handleCopy = (e: React.MouseEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
         if (!navigator.clipboard) return;
         navigator.clipboard.writeText(textToCopy);
         setCopied(true);
@@ -36,9 +37,9 @@ function CopyButton({ textToCopy }: { textToCopy: string }) {
     };
 
     return (
-        <Button variant="ghost" size="icon" onClick={handleCopy} aria-label="复制内容">
+        <Button variant="ghost" size="icon" onClick={handleCopy} aria-label={label}>
             {copied ? <Check className="h-4 w-4 text-green-500" /> : <Clipboard className="h-4 w-4" />}
-            <span className="sr-only">复制</span>
+            <span className="sr-only">{label}</span>
         </Button>
     );
 }
@@ -48,6 +49,7 @@ export default function ArticleGenerator() {
   const [state, formAction] = useFormState(createArticleAction, initialState);
   const { toast } = useToast();
   const resultRef = useRef<HTMLDivElement>(null);
+  const [isContentVisible, setIsContentVisible] = useState(false);
 
   useEffect(() => {
     if (state?.status === 'success' && state.message) {
@@ -55,6 +57,7 @@ export default function ArticleGenerator() {
         title: '成功',
         description: state.message,
       });
+      setIsContentVisible(false); // Collapse content on new generation
       resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (state?.status === 'error' && state.message) {
       toast({
@@ -64,6 +67,13 @@ export default function ArticleGenerator() {
       });
     }
   }, [state, toast]);
+
+  const { pending } = useFormStatus();
+  const hasData = !!state?.data;
+  const showResultBlock = pending || hasData;
+
+  // Sanitize content for copying
+  const rawContent = state?.data?.content.replace(/<br \/>/g, '\n').replace(/<[^>]*>?/gm, '') || '';
 
   return (
     <div className="space-y-12">
@@ -104,7 +114,7 @@ export default function ArticleGenerator() {
                 id="url"
                 name="url"
                 type="url"
-                placeholder="例如：https://example.com"
+                placeholder="例如：http://ac123.net"
                 required
                 className="text-base"
                 aria-describedby="url-error"
@@ -117,32 +127,49 @@ export default function ArticleGenerator() {
         </CardContent>
       </Card>
 
-      {(useFormStatus().pending || state?.data) && (
+      {showResultBlock && (
         <div ref={resultRef}>
+            <Collapsible open={isContentVisible} onOpenChange={setIsContentVisible}>
             <Card className="w-full shadow-lg animate-in fade-in-50 duration-500">
-                <CardHeader>
+                <CardHeader className="pb-4">
                     <div className="flex justify-between items-start gap-4">
-                          <CardTitle className="font-headline text-3xl">{state?.data?.title || '正在生成标题...'}</CardTitle>
-                          {state?.data && <CopyButton textToCopy={`${state.data.title}\n\n${state.data.content}`} />}
+                        <CardTitle className="font-headline text-3xl flex-1">{state?.data?.title || '正在生成标题...'}</CardTitle>
+                        <div className="flex items-center gap-1">
+                            {hasData && <CopyButton textToCopy={state.data!.title} label="复制标题" />}
+                            <CollapsibleTrigger asChild>
+                                <Button variant="ghost" size="icon" disabled={!hasData} aria-label="显示/隐藏内容">
+                                    {isContentVisible ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                                    <span className="sr-only">显示/隐藏内容</span>
+                                </Button>
+                            </CollapsibleTrigger>
+                        </div>
                     </div>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                    {state?.data?.content ? (
-                        <div
-                            className="font-body text-lg leading-relaxed text-foreground"
-                            dangerouslySetInnerHTML={{ __html: state.data.content.replace(/\n/g, '<br />') }}
-                        />
-                    ) : (
-                        <div className="space-y-3 pt-4">
-                            <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
-                            <div className="h-4 bg-muted rounded w-5/6 animate-pulse"></div>
-                            <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
-                            <div className="h-4 bg-muted rounded w-4/6 animate-pulse"></div>
-                            <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
-                        </div>
-                    )}
-                </CardContent>
+                <CollapsibleContent>
+                    <CardContent className="space-y-4 pt-2">
+                        {state?.data?.content ? (
+                            <>
+                                <div className="flex justify-end">
+                                    <CopyButton textToCopy={rawContent} label="复制内容" />
+                                </div>
+                                <div
+                                    className="font-body text-lg leading-relaxed text-foreground prose prose-zinc dark:prose-invert max-w-none"
+                                    dangerouslySetInnerHTML={{ __html: state.data.content.replace(/\n/g, '<br />') }}
+                                />
+                            </>
+                        ) : (
+                            <div className="space-y-3 pt-4">
+                                <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
+                                <div className="h-4 bg-muted rounded w-5/6 animate-pulse"></div>
+                                <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
+                                <div className="h-4 bg-muted rounded w-4/6 animate-pulse"></div>
+                                <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
+                            </div>
+                        )}
+                    </CardContent>
+                </CollapsibleContent>
             </Card>
+            </Collapsible>
         </div>
       )}
     </div>

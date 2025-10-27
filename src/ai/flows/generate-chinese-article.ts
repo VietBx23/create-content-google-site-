@@ -22,6 +22,7 @@ export type GenerateChineseArticleInput = z.infer<typeof GenerateChineseArticleI
 const GenerateChineseArticleOutputSchema = z.object({
   title: z.string().describe('The generated title of the article.'),
   content: z.string().describe('The generated content of the article.'),
+  keywords: z.array(z.string()).describe('The generated keywords.'),
 });
 
 export type GenerateChineseArticleOutput = z.infer<typeof GenerateChineseArticleOutputSchema>;
@@ -33,8 +34,8 @@ export async function generateChineseArticle(input: GenerateChineseArticleInput)
 const generateKeywordsPrompt = ai.definePrompt({
   name: 'generateKeywordsPrompt',
   input: {schema: GenerateChineseArticleInputSchema},
-  output: {schema: z.object({keywords: z.array(z.string()).describe('An array of 3-4 related Chinese keywords.')})},
-  prompt: `你是一位专业的中文SEO内容策略师。请根据用户提供的主关键词，生成3-4个与之高度相关的中文长尾关键词。这些关键词将用于构建一个富有吸引力且SEO友好的文章标题。
+  output: {schema: z.object({keywords: z.array(z.string()).describe('An array of exactly 3 related Chinese keywords.')})},
+  prompt: `你是一位专业的中文SEO内容策略师。请根据用户提供的主关键词，生成3个与之高度相关的中文长尾关键词。
 
 主关键词: {{{mainKeyword}}}`, 
 });
@@ -43,19 +44,25 @@ const generateTitlePrompt = ai.definePrompt({
   name: 'generateTitlePrompt',
   input: {schema: z.object({
     mainKeyword: z.string(),
+    url: z.string(),
     keywords: z.array(z.string()),
   })},
   output: {schema: z.object({title: z.string().describe('The generated title of the article.')})},
-  prompt: `你是一位专业的中文文案和标题创作专家。请利用用户提供的主关键词和相关的长尾关键词，创作一个引人注目、信息丰富且具有说服力的中文文章标题。标题应自然地融合关键词，同时要易于阅读和理解。
+  prompt: `你是一位专业的中文标题创作专家。请根据以下格式创建标题： [主关键词]【网址：[URL]】[关键词1][关键词2][关键词3]
 
 主关键词: {{{mainKeyword}}}
-相关关键词: {{#each keywords}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}`,
+URL: {{{url}}}
+相关关键词: {{{keywords}}}
+
+请严格按照格式生成标题，不要添加任何额外的文字或解释。`,
 });
 
 const generateContentPrompt = ai.definePrompt({
   name: 'generateContentPrompt',
   input: {schema: z.object({
     title: z.string(),
+    mainKeyword: z.string(),
+    keywords: z.array(z.string()),
     url: z.string(),
   })},
   output: {schema: z.object({content: z.string().describe('The generated content of the article with the URL embedded.')})},
@@ -66,10 +73,11 @@ const generateContentPrompt = ai.definePrompt({
 2.  **主体段落**: 分点详细阐述，提供背景信息、分析、数据或案例。如果适用，请介绍平台的历史、授权、服务范围和可靠性。
 3.  **结论**: 总结全文，重申核心观点，并可以给出建议或展望。
 
-**要求**:
+**强制要求**:
 *   文章风格应专业、客观、具有说服力。
-*   在文章主体的一个合适且自然的位置，无缝地插入用户提供的URL地址。不要在文章开头或结尾添加URL。
-*   确保文章内容与标题高度相关，逻辑连贯。
+*   文章内容必须与标题高度相关，逻辑连贯。
+*   **必须在文章中自然地包含主关键词 ({{{mainKeyword}}}) 和所有相关关键词 ({{#each keywords}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}})。**
+*   **在文章主体的一个合适且自然的位置，无缝地插入用户提供的URL地址 ({{{url}}})。不要在文章开头或结尾添加URL。**
 
 标题: {{{title}}}
 URL: {{{url}}}`,
@@ -88,11 +96,14 @@ const generateChineseArticleFlow = ai.defineFlow(
     const titleResult = await generateTitlePrompt({
       mainKeyword: input.mainKeyword,
       keywords: keywords,
+      url: input.url,
     });
     const title = titleResult.output?.title || '';
 
     const contentResult = await generateContentPrompt({
       title: title,
+      mainKeyword: input.mainKeyword,
+      keywords: keywords,
       url: input.url,
     });
     const content = contentResult.output?.content || '';
@@ -100,6 +111,7 @@ const generateChineseArticleFlow = ai.defineFlow(
     return {
       title: title,
       content: content,
+      keywords: keywords,
     };
   }
 );
