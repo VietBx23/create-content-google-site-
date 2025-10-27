@@ -26,7 +26,7 @@ function SubmitButton({ pending }: { pending: boolean }) {
   );
 }
 
-function CopyButton({ textToCopy, label = 'Copy' }: { textToCopy: string, label?: string }) {
+function CopyButton({ textToCopy, label, icon: Icon = Copy }: { textToCopy: string; label: string; icon?: React.ElementType }) {
     const [copied, setCopied] = useState(false);
     const {toast} = useToast();
 
@@ -37,96 +37,92 @@ function CopyButton({ textToCopy, label = 'Copy' }: { textToCopy: string, label?
         };
         navigator.clipboard.writeText(textToCopy).then(() => {
             setCopied(true);
-            toast({title: 'Thành công', description: 'Đã sao chép vào clipboard!'});
+            toast({title: 'Thành công', description: `${label} đã được sao chép!`});
             setTimeout(() => setCopied(false), 2000);
         }).catch(err => {
-            toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể ghi vào clipboard.'});
+            toast({ variant: 'destructive', title: 'Lỗi', description: `Không thể sao chép ${label}.`});
         });
     };
 
     return (
-        <Button variant="outline" size="sm" onClick={handleCopy} aria-label={label}>
-            {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
-            <span className="ml-2">{label}</span>
+        <Button variant="outline" size="sm" onClick={handleCopy} aria-label={`Sao chép ${label}`}>
+            {copied ? <Check className="h-4 w-4 text-green-500" /> : <Icon className="h-4 w-4" />}
+            <span className="ml-2 hidden sm:inline">{`Sao chép ${label}`}</span>
         </Button>
     );
 }
 
-function CopyHtmlButton({ htmlContent, textContent, url }: { htmlContent: string; textContent: string; url: string }) {
+function CopyHtmlButton({ htmlContent, textContent, url, label }: { htmlContent: string; textContent: string; url: string; label: string }) {
     const [copied, setCopied] = useState(false);
     const {toast} = useToast();
 
     const handleCopy = async () => {
         if (!navigator.clipboard || !navigator.clipboard.write) {
             toast({ variant: 'destructive', title: 'Lỗi', description: 'Trình duyệt của bạn không hỗ trợ API clipboard nâng cao.'});
-            // Fallback to copying plain text if advanced API is not supported.
-             try {
+            try {
                 await navigator.clipboard.writeText(textContent);
-                toast({title: 'Thành công', description: 'Đã sao chép tiêu đề (văn bản thuần túy)!'});
+                toast({title: 'Thành công', description: `${label} (văn bản thuần túy) đã được sao chép!`});
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
             } catch (err) {
-                toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể sao chép dưới dạng văn bản.'});
+                toast({ variant: 'destructive', title: 'Lỗi', description: `Không thể sao chép ${label} dưới dạng văn bản.`});
             }
             return;
         }
 
         try {
-            const htmlBlob = new Blob([`<a href="${url}" target="_blank">${htmlContent}</a>`], { type: 'text/html' });
+            const htmlBlob = new Blob([`<a href="${url}" target="_blank" rel="noopener noreferrer">${htmlContent}</a>`], { type: 'text/html' });
             const textBlob = new Blob([textContent], { type: 'text/plain' });
             
-            // The ClipboardItem interface is not available in all browsers, so we need a fallback.
             if (typeof ClipboardItem === 'undefined') {
                  await navigator.clipboard.writeText(textContent);
-                 toast({title: 'Thành công', description: 'Đã sao chép tiêu đề (văn bản thuần túy)!'});
+                 toast({title: 'Thành công', description: `${label} (văn bản thuần túy) đã được sao chép!`});
             } else {
                 const clipboardItem = new ClipboardItem({
                     'text/html': htmlBlob,
                     'text/plain': textBlob,
                 });
                 await navigator.clipboard.write([clipboardItem]);
-                toast({title: 'Thành công', description: 'Đã sao chép tiêu đề HTML!'});
+                toast({title: 'Thành công', description: `${label} (HTML) đã được sao chép!`});
             }
             
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch (error) {
             console.error('Copy HTML failed', error);
-            try { // Fallback to plain text on error
+            try {
                 await navigator.clipboard.writeText(textContent);
-                toast({title: 'Thành công (dự phòng)', description: 'Đã sao chép tiêu đề (văn bản thuần túy).'});
+                toast({title: 'Thành công (dự phòng)', description: `${label} (văn bản thuần túy) đã được sao chép.`});
             } catch (textErr) {
-                 toast({ variant: 'destructive', title: 'Lỗi', description: 'Không thể sao chép dưới dạng HTML hoặc văn bản.'});
+                 toast({ variant: 'destructive', title: 'Lỗi', description: `Không thể sao chép ${label} dưới dạng HTML hoặc văn bản.`});
             }
         }
     };
 
     return (
         <Button variant="outline" size="sm" onClick={handleCopy}>
-             {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
-            <span className="ml-2">Copy Title (HTML)</span>
+             {copied ? <Check className="h-4 w-4 text-green-500" /> : <Clipboard className="h-4 w-4" />}
+            <span className="ml-2 hidden sm:inline">{`Sao chép ${label}`}</span>
         </Button>
     );
 }
 
 
 const ResultSkeleton = () => (
-    <div className="space-y-6">
+    <div className="space-y-4">
         {[...Array(3)].map((_, i) => (
-            <React.Fragment key={i}>
-                <div className="space-y-4">
-                    <div className="h-6 w-1/4 bg-muted rounded animate-pulse"></div>
-                    <div className="h-10 w-full bg-muted rounded animate-pulse"></div>
-                     <div className="h-8 w-1/3 bg-muted rounded animate-pulse"></div>
-                </div>
-                {i < 2 && <Separator/>}
-            </React.Fragment>
+             <div key={i} className="flex items-center gap-2 p-2 border rounded-md">
+                <div className="h-8 w-8 bg-muted rounded-full animate-pulse"></div>
+                <div className="h-8 flex-1 bg-muted rounded-md animate-pulse"></div>
+                <div className="h-8 flex-1 bg-muted rounded-md animate-pulse"></div>
+                <div className="h-8 flex-1 bg-muted rounded-md animate-pulse"></div>
+            </div>
         ))}
     </div>
 );
 
 
-function ResultItem({ item, url }: { item: ProcessedArticle; url: string }) {
+function ResultItem({ item, index, url }: { item: ProcessedArticle; index: number; url: string }) {
     const subKeywordsString = item.output.subKeywords.join(', ');
     const bingSearchUrl = `https://www.bing.com/search?q=${encodeURIComponent(item.output.subKeywords.join(' '))}`;
 
@@ -136,29 +132,19 @@ function ResultItem({ item, url }: { item: ProcessedArticle; url: string }) {
     }
 
     return (
-        <div className="space-y-4">
-            <div className="space-y-2">
-                <Label className="font-semibold text-base">Tiêu đề</Label>
-                 <a href={fullUrl} target="_blank" rel="noopener noreferrer" className="block p-4 border rounded-md bg-muted text-foreground hover:bg-muted/80 transition-colors" title={item.output.title}>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 border rounded-md bg-background">
+            <div className="flex items-center justify-center h-8 w-8 flex-shrink-0 rounded-full bg-primary text-primary-foreground font-bold text-lg mb-2 sm:mb-0">
+                {index + 1}
+            </div>
+            <div className="flex-1 min-w-0 p-2 border rounded-md bg-muted text-sm truncate" title={item.output.title}>
+                 <a href={fullUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
                     {item.output.title}
                  </a>
-                <CopyHtmlButton htmlContent={item.output.title} textContent={item.output.title} url={fullUrl} />
             </div>
-
-            <div className="space-y-2">
-                <Label className="font-semibold text-base">5 từ khóa phụ</Label>
-                <p className="p-4 border rounded-md bg-muted text-sm">{subKeywordsString}</p>
-                <CopyButton textToCopy={subKeywordsString} label="Copy 5 từ khóa phụ" />
-            </div>
-
-            <div className="space-y-2">
-                <Label className="font-semibold text-base">URL tìm kiếm Bing</Label>
-                <div className="flex items-center gap-2">
-                     <a href={bingSearchUrl} target="_blank" rel="noopener noreferrer" className="p-4 border rounded-md bg-muted text-sm text-blue-600 hover:underline flex-1 truncate">
-                        {bingSearchUrl}
-                     </a>
-                    <CopyButton textToCopy={bingSearchUrl} label="Copy URL Bing"/>
-                </div>
+            <div className="flex items-center justify-end gap-2 flex-wrap">
+                <CopyHtmlButton htmlContent={item.output.title} textContent={item.output.title} url={fullUrl} label="Tiêu đề"/>
+                <CopyButton textToCopy={subKeywordsString} label="Từ khóa phụ" icon={Tag}/>
+                <CopyButton textToCopy={bingSearchUrl} label="URL Bing" icon={Search}/>
             </div>
         </div>
     );
@@ -253,21 +239,13 @@ export default function ArticleGenerator() {
                 <CardHeader>
                     <CardTitle className="font-headline text-2xl">Kết quả</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent>
                    {isPending ? (
                        <ResultSkeleton />
                    ) : hasData && (
-                       <div className="space-y-8">
+                       <div className="space-y-4">
                            {state.data.map((item, index) => (
-                               <React.Fragment key={item.originalKeyword}>
-                                   <div className="flex gap-4">
-                                       <div className="flex items-center justify-center h-8 w-8 rounded-full bg-primary text-primary-foreground font-bold text-lg">{index + 1}</div>
-                                       <div className="flex-1">
-                                            <ResultItem item={item} url={submittedUrl} />
-                                       </div>
-                                   </div>
-                                   {index < state.data.length - 1 && <Separator />}
-                               </React.Fragment>
+                               <ResultItem key={item.originalKeyword} item={item} index={index} url={submittedUrl} />
                            ))}
                        </div>
                    )}
