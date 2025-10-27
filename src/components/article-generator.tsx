@@ -167,9 +167,9 @@ export default function ArticleGenerator() {
                        <ResultSkeleton />
                    ) : hasData && (
                        <>
-                           <CopyInput label="复制 tiêu đề" value={state.data!.title} />
-                           <CopyInput label="复制 3 từ khóa" value={subKeywordsString} />
-                           <CopyInput label="复制 URL Bing" value={bingSearchUrl} />
+                           <CopyInput label="coppy tiêu đề" value={state.data!.title} />
+                           <CopyInput label="coppy 5 từ khóa" value={subKeywordsString} />
+                           <CopyInput label="coppy url bing" value={bingSearchUrl} />
                        </>
                    )}
                 </CardContent>
