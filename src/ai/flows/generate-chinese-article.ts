@@ -60,7 +60,7 @@ URL: {{{url}}}`,
 
 const generateSubKeywordsPrompt = ai.definePrompt({
     name: 'generateSubKeywordsPrompt',
-    input: {schema: z.object({mainKeyword: z.string()})},
+    input: {schema: GenerateChineseArticleInputSchema},
     output: {schema: z.object({subKeywords: z.array(z.string()).describe('An array of exactly 5 related, long-tail Chinese keywords.')})},
     prompt: `你是一位顶级的中文SEO内容策略师。根据用户提供的主关键词，请生成5个具有深度和商业价值的长尾关键词短语。
 
@@ -69,7 +69,8 @@ const generateSubKeywordsPrompt = ai.definePrompt({
 - 这些关键词需要高度相关，并能覆盖用户不同的搜索意图。
 - 关键词之间要有逻辑关联，可以层层递进。
 
-主关键词: {{{mainKeyword}}}`,
+主关键词: {{{mainKeyword}}}
+URL: {{{url}}}`,
     config: {
         safetySettings: [
           {
@@ -91,7 +92,7 @@ const generateChineseArticleFlow = ai.defineFlow(
     // We can run these prompts in parallel to save time
     const [titleResult, subKeywordsResult] = await Promise.all([
         generateTitlePrompt(input),
-        generateSubKeywordsPrompt({ mainKeyword: input.mainKeyword })
+        generateSubKeywordsPrompt(input)
     ]);
     
     const title = titleResult.output?.title || '';
@@ -103,4 +104,5 @@ const generateChineseArticleFlow = ai.defineFlow(
     };
   }
 );
+
 
