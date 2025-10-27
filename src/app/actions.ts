@@ -9,13 +9,13 @@ import {
 
 const ArticleSchema = z.object({
   mainKeyword: z.string({required_error: '请输入主关键词'}).min(1, '主关键词不能为空'),
-  url: z.string({required_error: '请输入URL'}).url('请输入有效的URL地址'),
+  url: z.string({required_error: '请输入URL'}).min(1, 'URL不能为空'),
 });
 
 export type FormState = {
   status: 'error' | 'success';
   message: string;
-  data?: GenerateChineseArticleOutput;
+  data?: GenerateChineseArticleOutput & { displayUrl: string };
   errors?: {
     mainKeyword?: string[];
     url?: string[];
@@ -40,23 +40,33 @@ export async function createArticleAction(
     };
   }
 
+  const displayUrl = validatedFields.data.url;
+  let fullUrl = displayUrl;
+  if (!fullUrl.startsWith('http://') && !fullUrl.startsWith('https://')) {
+    fullUrl = 'https://' + fullUrl;
+  }
+  
+  const aiInput = {
+      mainKeyword: validatedFields.data.mainKeyword,
+      url: fullUrl,
+  }
+
   try {
-    const result = await generateChineseArticle(validatedFields.data);
+    const result = await generateChineseArticle(aiInput);
 
     if (!result.title || !result.content) {
       return { status: 'error', message: 'AI未能生成完整文章，请调整关键词后重试。' };
     }
 
-    const url = validatedFields.data.url;
-    // Replace the URL with a styled anchor tag to meet UI requirements.
     const contentWithLink = result.content.replace(
-      url,
-      `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-accent font-semibold underline">${url}</a>`
+      fullUrl,
+      `<a href="${fullUrl}" target="_blank" rel="noopener noreferrer" class="text-accent font-semibold underline">${displayUrl}</a>`
     );
     
     const finalResult = {
         ...result,
         content: contentWithLink,
+        displayUrl: displayUrl
     };
 
     return { status: 'success', message: '文章生成成功！', data: finalResult };

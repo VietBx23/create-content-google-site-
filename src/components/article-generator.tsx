@@ -26,10 +26,10 @@ function SubmitButton() {
   );
 }
 
-function CopyButton({ textToCopy, label }: { textToCopy: string, label: string }) {
+function CopyButton({ textToCopy, label, className }: { textToCopy: string, label: string, className?: string }) {
     const [copied, setCopied] = useState(false);
 
-    const handleCopy = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const handleCopy = (e: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>) => {
         e.stopPropagation();
         if (!navigator.clipboard) return;
         navigator.clipboard.writeText(textToCopy);
@@ -38,7 +38,7 @@ function CopyButton({ textToCopy, label }: { textToCopy: string, label: string }
     };
 
     return (
-        <Button variant="ghost" size="icon" onClick={handleCopy} aria-label={label}>
+        <Button variant="ghost" size="icon" onClick={handleCopy} aria-label={label} className={className}>
             {copied ? <Check className="h-4 w-4 text-green-500" /> : <Clipboard className="h-4 w-4" />}
             <span className="sr-only">{label}</span>
         </Button>
@@ -73,7 +73,11 @@ export default function ArticleGenerator() {
   const hasData = !!state?.data;
   const showResultBlock = pending || hasData;
 
-  const rawContent = state?.data?.content.replace(/<br \/>/g, '\n').replace(/<[^>]*>?/gm, '') || '';
+  const rawContentForCopy = state?.data?.content
+    .replace(/<br \/>/g, '\n') // Keep line breaks for plain text
+    .replace(/<a href="[^"]*">([^<]+)<\/a>/g, '$1') // Replace link with its text
+    .replace(/<[^>]*>?/gm, '') || ''; // Remove all other HTML tags
+    
   const bingSearchUrl = state?.data?.title ? `https://www.bing.com/search?q=${encodeURIComponent(state.data.title)}` : '#';
 
   return (
@@ -114,8 +118,8 @@ export default function ArticleGenerator() {
               <Input
                 id="url"
                 name="url"
-                type="url"
-                placeholder="例如：http://ac123.net"
+                type="text"
+                placeholder="例如：191.run"
                 required
                 className="text-base"
                 aria-describedby="url-error"
@@ -165,13 +169,11 @@ export default function ArticleGenerator() {
                                       ))}
                                   </div>
                                   <div className="flex items-center gap-2">
-                                    <Button asChild variant="outline" size="sm">
-                                      <a href={bingSearchUrl} target="_blank" rel="noopener noreferrer">
-                                          <Search className="mr-2 h-4 w-4"/>
-                                          在Bing上搜索
-                                      </a>
-                                    </Button>
-                                    <CopyButton textToCopy={rawContent} label="复制内容" />
+                                    <a href={bingSearchUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
+                                        <Search className="mr-1 h-4 w-4"/>
+                                        Bing搜索
+                                    </a>
+                                    <CopyButton textToCopy={rawContentForCopy} label="复制内容" />
                                   </div>
                                 </div>
                                 <div
