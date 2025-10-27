@@ -1,10 +1,9 @@
 'use server';
 
 /**
- * @fileOverview This file defines a Genkit flow for generating Chinese articles based on a main keyword and a URL.
+ * @fileOverview This file defines a Genkit flow for generating a Chinese title and related keywords based on a main keyword and a URL.
  *
- * - generateChineseArticle - A function that takes a main keyword and a URL, generates related keywords, creates a title,
- *   and generates a Chinese article with the URL embedded.
+ * - generateChineseArticle - A function that takes a main keyword and a URL, generates a main title and 3 sub-keywords.
  * - GenerateChineseArticleInput - The input type for the generateChineseArticle function.
  * - GenerateChineseArticleOutput - The return type for the generateChineseArticle function.
  */
@@ -20,9 +19,8 @@ const GenerateChineseArticleInputSchema = z.object({
 export type GenerateChineseArticleInput = z.infer<typeof GenerateChineseArticleInputSchema>;
 
 const GenerateChineseArticleOutputSchema = z.object({
-  title: z.string().describe('The generated title of the article.'),
-  content: z.string().describe('The generated content of the article.'),
-  keywords: z.array(z.string()).describe('The generated keywords.'),
+  title: z.string().describe('The generated main title.'),
+  subKeywords: z.array(z.string()).describe('The 3 generated sub-keywords.'),
 });
 
 export type GenerateChineseArticleOutput = z.infer<typeof GenerateChineseArticleOutputSchema>;
@@ -31,58 +29,27 @@ export async function generateChineseArticle(input: GenerateChineseArticleInput)
   return generateChineseArticleFlow(input);
 }
 
-const generateKeywordsPrompt = ai.definePrompt({
-  name: 'generateKeywordsPrompt',
-  input: {schema: GenerateChineseArticleInputSchema},
-  output: {schema: z.object({keywords: z.array(z.string()).describe('An array of exactly 4 related Chinese keywords.')})},
-  prompt: `你是一位专业的中文SEO内容策略师。请根据用户提供的主关键词，生成4个与之高度相关的中文长尾关键词。
-
-主关键词: {{{mainKeyword}}}`, 
-});
-
 const generateTitlePrompt = ai.definePrompt({
   name: 'generateTitlePrompt',
-  input: {schema: z.object({
-    mainKeyword: z.string(),
-    url: z.string(),
-    keywords: z.array(z.string()),
-  })},
-  output: {schema: z.object({title: z.string().describe('The generated title of the article.')})},
-  prompt: `你是一位专业的中文标题创作专家。请根据以下格式创建标题： [主关键词]【网址：[URL]】[关键词1]-[关键词2]-[关键词3]-[关键词4] - [一句话描述]
+  input: {schema: GenerateChineseArticleInputSchema},
+  output: {schema: z.object({title: z.string().describe('The generated title.')})},
+  prompt: `你是一位专业的中文标题创作专家。请根据以下格式创建标题： [主关键词]【网址：[URL]】[一句话描述]
 
 主关键词: {{{mainKeyword}}}
 URL: {{{url}}}
-相关关键词: {{{keywords}}}
 
 请严格按照格式生成标题，其中 "一句话描述" 是对主关键词的简短、吸引人的描述。不要添加任何额外的文字或解释。`,
 });
 
-const generateContentPrompt = ai.definePrompt({
-  name: 'generateContentPrompt',
-  input: {schema: z.object({
-    title: z.string(),
-    mainKeyword: z.string(),
-    keywords: z.array(z.string()),
-    url: z.string(),
-  })},
-  output: {schema: z.object({content: z.string().describe('The generated content of the article with the URL embedded.')})},
-  prompt: `你是一位专业的中文内容创作者和博彩行业专家。请根据用户提供的文章标题，撰写一篇结构清晰、内容详实、文笔流畅的中文文章。
+const generateSubKeywordsPrompt = ai.definePrompt({
+    name: 'generateSubKeywordsPrompt',
+    input: {schema: z.object({mainKeyword: z.string()})},
+    output: {schema: z.object({subKeywords: z.array(z.string()).describe('An array of exactly 3 related Chinese keywords.')})},
+    prompt: `你是一位专业的中文SEO内容策略师。请根据用户提供的主关键词，生成3个与之高度相关的中文关键词。
 
-文章必须包含以下几个部分：
-1.  **引言**: 简洁地介绍文章主题。
-2.  **主体段落**: 详细阐述，分点清晰，段落之间要有换行。
-3.  **结论**: 总结全文。
-
-**强制要求**:
-*   **文章总字数必须严格控制在200字左右。**
-*   文章风格应专业、客观、具有说服力。
-*   **文章内容需要极度简洁明了，强力突出主关键词 ({{{mainKeyword}}}) 和所有相关关键词 ({{#each keywords}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}})。**
-*   逻辑连贯，内容与标题高度相关。
-*   **在文章主体的一个合适且自然的位置，无缝地插入用户提供的URL地址 ({{{url}}})。不要在文章开头或结尾添加URL。**
-
-标题: {{{title}}}
-URL: {{{url}}}`,
+主关键词: {{{mainKeyword}}}`,
 });
+
 
 const generateChineseArticleFlow = ai.defineFlow(
   {
@@ -91,28 +58,15 @@ const generateChineseArticleFlow = ai.defineFlow(
     outputSchema: GenerateChineseArticleOutputSchema,
   },
   async input => {
-    const keywordsResult = await generateKeywordsPrompt(input);
-    const keywords = keywordsResult.output?.keywords || [];
-
-    const titleResult = await generateTitlePrompt({
-      mainKeyword: input.mainKeyword,
-      keywords: keywords,
-      url: input.url,
-    });
+    const titleResult = await generateTitlePrompt(input);
     const title = titleResult.output?.title || '';
 
-    const contentResult = await generateContentPrompt({
-      title: title,
-      mainKeyword: input.mainKeyword,
-      keywords: keywords,
-      url: input.url,
-    });
-    const content = contentResult.output?.content || '';
+    const subKeywordsResult = await generateSubKeywordsPrompt({ mainKeyword: input.mainKeyword });
+    const subKeywords = subKeywordsResult.output?.subKeywords || [];
 
     return {
       title: title,
-      content: content,
-      keywords: keywords,
+      subKeywords: subKeywords,
     };
   }
 );

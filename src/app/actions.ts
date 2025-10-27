@@ -15,7 +15,7 @@ const ArticleSchema = z.object({
 export type FormState = {
   status: 'error' | 'success';
   message: string;
-  data?: GenerateChineseArticleOutput & { displayUrl: string };
+  data?: GenerateChineseArticleOutput;
   errors?: {
     mainKeyword?: string[];
     url?: string[];
@@ -54,24 +54,13 @@ export async function createArticleAction(
   try {
     const result = await generateChineseArticle(aiInput);
 
-    if (!result.title || !result.content) {
-      return { status: 'error', message: 'AI未能生成完整文章，请调整关键词后重试。' };
+    if (!result.title || !result.subKeywords || result.subKeywords.length === 0) {
+      return { status: 'error', message: 'AI未能生成完整内容，请调整关键词后重试。' };
     }
-
-    const contentWithLink = result.content.replace(
-      fullUrl,
-      `<a href="${fullUrl}" target="_blank" rel="noopener noreferrer" class="text-accent font-semibold underline">${displayUrl}</a>`
-    );
     
-    const finalResult = {
-        ...result,
-        content: contentWithLink,
-        displayUrl: displayUrl
-    };
-
-    return { status: 'success', message: '文章生成成功！', data: finalResult };
+    return { status: 'success', message: '生成成功！', data: result };
   } catch (error) {
-    console.error('Error generating article:', error);
+    console.error('Error generating content:', error);
     return { status: 'error', message: 'AI服务暂时不可用，请稍后重试。' };
   }
 }

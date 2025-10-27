@@ -1,17 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
-import { Clipboard, Link as LinkIcon, Loader2, KeyRound, Wand2, Check, ChevronDown, ChevronUp, Copy, Search } from 'lucide-react';
+import { Clipboard, Link as LinkIcon, Loader2, KeyRound, Wand2, Check, Copy, Search, Tag } from 'lucide-react';
 import { createArticleAction, type FormState } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Badge } from '@/components/ui/badge';
-import Link from 'next/link';
+import React from 'react';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -27,31 +26,58 @@ function SubmitButton() {
   );
 }
 
-function CopyButton({ textToCopy, label, className }: { textToCopy: string, label: string, className?: string }) {
-    const [copied, setCopied] = useState(false);
+function CopyInput({ label, value }: { label: string, value: string }) {
+    const [copied, setCopied] = React.useState(false);
+    const inputRef = useRef<HTMLInputElement>(null);
 
-    const handleCopy = (e: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>) => {
-        e.stopPropagation();
-        if (!navigator.clipboard) return;
-        navigator.clipboard.writeText(textToCopy);
+    const handleCopy = () => {
+        if (!navigator.clipboard || !value) return;
+        navigator.clipboard.writeText(value);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
 
     return (
-        <Button variant="ghost" size="icon" onClick={handleCopy} aria-label={label} className={className}>
-            {copied ? <Check className="h-4 w-4 text-green-500" /> : <Clipboard className="h-4 w-4" />}
-            <span className="sr-only">{label}</span>
-        </Button>
+        <div className="space-y-2">
+            <Label className="font-semibold text-base">{label}</Label>
+            <div className="flex items-center gap-2">
+                <Input
+                    ref={inputRef}
+                    readOnly
+                    value={value}
+                    className="flex-1 bg-muted border-none text-sm"
+                />
+                <Button variant="ghost" size="icon" onClick={handleCopy} aria-label={`复制 ${label}`}>
+                    {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
+                </Button>
+            </div>
+        </div>
     );
 }
+
+const ResultSkeleton = () => (
+    <div className="space-y-6">
+        <div className="space-y-2">
+            <div className="h-6 w-1/4 bg-muted rounded animate-pulse"></div>
+            <div className="h-10 w-full bg-muted rounded animate-pulse"></div>
+        </div>
+        <div className="space-y-2">
+            <div className="h-6 w-1/3 bg-muted rounded animate-pulse"></div>
+            <div className="h-10 w-full bg-muted rounded animate-pulse"></div>
+        </div>
+        <div className="space-y-2">
+            <div className="h-6 w-1/2 bg-muted rounded animate-pulse"></div>
+            <div className="h-10 w-full bg-muted rounded animate-pulse"></div>
+        </div>
+    </div>
+);
+
 
 export default function ArticleGenerator() {
   const initialState: FormState = null;
   const [state, formAction] = useFormState(createArticleAction, initialState);
   const { toast } = useToast();
   const resultRef = useRef<HTMLDivElement>(null);
-  const [isContentVisible, setIsContentVisible] = useState(false);
 
   useEffect(() => {
     if (state?.status === 'success' && state.message) {
@@ -59,7 +85,6 @@ export default function ArticleGenerator() {
         title: '成功',
         description: state.message,
       });
-      setIsContentVisible(true); 
       resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (state?.status === 'error' && state.message) {
       toast({
@@ -74,22 +99,20 @@ export default function ArticleGenerator() {
   const hasData = !!state?.data;
   const showResultBlock = pending || hasData;
 
-  const rawContentForCopy = state?.data?.content
-    .replace(/<br \/>/g, '\n') // Keep line breaks for plain text
-    .replace(/<a href="[^"]*">([^<]+)<\/a>/g, '$1') // Replace link with its text
-    .replace(/<[^>]*>?/gm, '') || ''; // Remove all other HTML tags
-    
-  const bingSearchUrl = state?.data?.title ? `https://www.bing.com/search?q=${encodeURIComponent(state.data.title)}` : '#';
+  const subKeywordsString = state?.data?.subKeywords.join(', ') || '';
+  const bingSearchUrl = state?.data?.subKeywords && state.data.subKeywords.length > 0
+    ? `https://www.bing.com/search?q=${encodeURIComponent(state.data.subKeywords.join(' '))}`
+    : '';
 
   return (
     <div className="space-y-12">
       <Card className="w-full shadow-lg border-t-4 border-primary">
         <CardHeader>
           <CardTitle className="font-headline text-2xl">
-            生成您的文章
+            生成您的内容
           </CardTitle>
             <CardDescription>
-            填写下方信息，AI 将为您创作一篇独特的文章。
+            填写下方信息，AI 将为您创作独特的标题和关键词。
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -135,72 +158,22 @@ export default function ArticleGenerator() {
 
       {showResultBlock && (
         <div ref={resultRef}>
-            <Collapsible open={isContentVisible} onOpenChange={setIsContentVisible}>
             <Card className="w-full shadow-lg animate-in fade-in-50 duration-500">
-                <CardHeader className="pb-4">
-                    <div className="flex justify-between items-start gap-4">
-                        <CardTitle className="font-headline text-3xl flex-1">{state?.data?.title || '正在生成标题...'}</CardTitle>
-                        <div className="flex items-center gap-1">
-                            {hasData && <CopyButton textToCopy={state.data!.title} label="复制标题" />}
-                            <CollapsibleTrigger asChild>
-                                <Button variant="ghost" size="icon" disabled={!hasData} aria-label="显示/隐藏内容">
-                                    {isContentVisible ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
-                                    <span className="sr-only">显示/隐藏内容</span>
-                                </Button>
-                            </CollapsibleTrigger>
-                        </div>
-                    </div>
+                <CardHeader>
+                    <CardTitle className="font-headline text-2xl">生成结果</CardTitle>
                 </CardHeader>
-                <CollapsibleContent>
-                    <CardContent className="space-y-4 pt-2">
-                        {pending ? (
-                            <div className="space-y-3 pt-4">
-                                <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
-                                <div className="h-4 bg-muted rounded w-5/6 animate-pulse"></div>
-                                <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
-                                <div className="h-4 bg-muted rounded w-4/6 animate-pulse"></div>
-                                <div className="h-4 bg-muted rounded w-full animate-pulse"></div>
-                            </div>
-                        ) : state?.data?.content && (
-                            <>
-                                <div className="flex flex-wrap gap-2 items-center justify-between">
-                                  <div className="flex flex-wrap gap-2">
-                                      {state.data.keywords?.map((keyword) => (
-                                          <Badge key={keyword} variant="secondary">{keyword}</Badge>
-                                      ))}
-                                  </div>
-                                  <div className="flex items-center gap-2">
-                                    <Link href={bingSearchUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
-                                        <Search className="mr-1 h-4 w-4"/>
-                                        Bing
-                                    </Link>
-                                    <CopyButton textToCopy={rawContentForCopy} label="复制内容" />
-                                  </div>
-                                </div>
-                                <div className="border-t border-dashed my-4"></div>
-                                <div
-                                    className="font-body text-lg leading-relaxed text-foreground prose prose-zinc dark:prose-invert max-w-none"
-                                    dangerouslySetInnerHTML={{ __html: state.data.content.replace(/\n/g, '<br />') }}
-                                />
-                                {hasData && (
-                                    <div className="border-t border-dashed pt-4 mt-4 text-sm text-muted-foreground flex flex-col gap-2">
-                                        <div className="flex items-center gap-2">
-                                            <Search className="h-4 w-4" />
-                                            <span>Bing Search URL:</span>
-                                        </div>
-                                        <Input
-                                            readOnly
-                                            value={bingSearchUrl}
-                                            className="bg-muted border-none text-xs"
-                                        />
-                                    </div>
-                                )}
-                            </>
-                        )}
-                    </CardContent>
-                </CollapsibleContent>
+                <CardContent className="space-y-6">
+                   {pending ? (
+                       <ResultSkeleton />
+                   ) : hasData && (
+                       <>
+                           <CopyInput label="复制 tiêu đề" value={state.data!.title} />
+                           <CopyInput label="复制 3 từ khóa" value={subKeywordsString} />
+                           <CopyInput label="复制 URL Bing" value={bingSearchUrl} />
+                       </>
+                   )}
+                </CardContent>
             </Card>
-            </Collapsible>
         </div>
       )}
     </div>
